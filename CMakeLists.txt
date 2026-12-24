@@ -5,16 +5,19 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
 set(NESRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/nesrecomp" CACHE PATH "NESRecomp engine checkout")
-set(NESRECOMP_GAME_VERSION "0.1.2" CACHE STRING "Game release version")
+set(NESRECOMP_GAME_VERSION "0.1.3" CACHE STRING "Game release version")
 
 # Mapper 227 is not in upstream NESRecomp. Apply the local board patch once.
 set(_mapper_src "${NESRECOMP_ROOT}/runner/cyc/hw_mapper.c")
 file(READ "${_mapper_src}" _mapper_text)
 if(NOT _mapper_text MATCHES "multicart227_write")
   find_package(Git REQUIRED)
+  # Apply from the NESRecomp tree. `git apply --directory` rejects the absolute
+  # kit path used on the first start, including ~/Library/Application Support.
   execute_process(
-    COMMAND "${GIT_EXECUTABLE}" apply --directory "${NESRECOMP_ROOT}"
+    COMMAND "${GIT_EXECUTABLE}" apply
             "${CMAKE_CURRENT_SOURCE_DIR}/patches/mapper-227.patch"
+    WORKING_DIRECTORY "${NESRECOMP_ROOT}"
     RESULT_VARIABLE _mapper_patch
     ERROR_VARIABLE _mapper_patch_err)
   if(NOT _mapper_patch EQUAL 0)

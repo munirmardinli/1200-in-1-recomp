@@ -21,13 +21,13 @@ A different dump may or may not boot. For further work, start with this exact im
 
 ## Linux and Steam Deck
 
-The Linux release is `In1200Recomp-v0.1.2-linux-x86_64.AppImage`. GitHub builds it without a ROM. The first start builds the game from your own dump.
+The Linux release is `In1200Recomp-v0.1.3-linux-x86_64.AppImage`. GitHub builds it without a ROM. The first start builds the game from your own dump.
 
 Make the AppImage executable, then start it with your ROM:
 
 ```sh
-chmod +x In1200Recomp-v0.1.2-linux-x86_64.AppImage
-./In1200Recomp-v0.1.2-linux-x86_64.AppImage --rom "/path/to/1200-in-1 (J) [p1].nes"
+chmod +x In1200Recomp-v0.1.3-linux-x86_64.AppImage
+./In1200Recomp-v0.1.3-linux-x86_64.AppImage --rom "/path/to/1200-in-1 (J) [p1].nes"
 ```
 
 On a Steam Deck, switch to Desktop Mode, copy the AppImage and your `.nes` onto the Deck, then add the AppImage as a non-Steam game. The first start needs CMake, Ninja or Make, a C compiler, Python 3, and SDL2. Desktop Mode can install those with the package manager or a distrobox.

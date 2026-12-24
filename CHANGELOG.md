@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- The first start applies the mapper 227 patch from the NESRecomp tree, so the build works from the player data folder.
+
 ## 0.1.2
 
 - Select and Start stay with the cartridge menu. Escape or the controller Guide button returns from a game to the 1200-in-1 list, and closes the program from the list. F10 or the right shoulder opens the in-game menu.

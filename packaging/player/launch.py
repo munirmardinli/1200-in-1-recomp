@@ -172,9 +172,18 @@ def prepare(rom: str) -> Path:
         "--prefix",
         str(kit / "build" / "release"),
     ]
-    result = subprocess.run(command, cwd=kit)
+    result = subprocess.run(command, cwd=kit, capture_output=True, text=True)
+    if result.stdout:
+        print(result.stdout, end="", flush=True)
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr, flush=True)
     if result.returncode != 0:
-        fail("The game could not be built from that ROM.")
+        detail = (result.stderr or result.stdout or "").strip().splitlines()
+        tail = "\n".join(detail[-12:])
+        message = "The game could not be built from that ROM."
+        if tail:
+            message += "\n\n" + tail
+        fail(message)
     binary = prepared_binary(data)
     if not binary.is_file():
         fail(f"missing built program: {binary}")

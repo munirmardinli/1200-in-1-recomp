@@ -34,7 +34,7 @@ Fixed values for this title:
 
 Upstream NESRecomp does not implement mapper 227. The patch adds the address-latch board used by this multicart: UNROM-like, NROM-128 and NROM-256 modes, H/V mirroring, and CHR RAM. The solder-pad menu select is not modeled.
 
-After a clean submodule checkout, configure applies `patches/mapper-227.patch`.
+After a clean submodule checkout, configure applies `patches/mapper-227.patch` from the NESRecomp tree.
 
 ## Known gaps
 
