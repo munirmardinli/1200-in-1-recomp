@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- A later start reuses the ROM already chosen, instead of stopping on the file dialog.
+- The first start copies the launcher fonts and images next to the built program, so the emulator launcher can draw.
+- The first start shows that the game is being built.
+
 ## 0.1.3
 
 - The first start applies the mapper 227 patch from the NESRecomp tree, so the build works from the player data folder.

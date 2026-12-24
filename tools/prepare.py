@@ -23,6 +23,24 @@ def run(argv: list[str], cwd: Path | None = None) -> None:
     subprocess.run(argv, cwd=cwd or ROOT, check=True)
 
 
+def install_beside(binary: Path, dest_dir: Path) -> None:
+    """Copy launcher assets and mods next to the prepared program.
+
+    The launcher loads fonts and images from the executable folder. Copying
+    only the binary leaves that folder empty, and the launcher UI cannot draw.
+    """
+    for name in ("assets", "mods"):
+        src = binary.parent / name
+        if not src.is_dir():
+            if name == "assets":
+                raise SystemExit(f"missing launcher assets beside {binary}")
+            continue
+        target = dest_dir / name
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(src, target)
+
+
 def find_built(build: Path) -> Path:
     names = [EXE, EXE + ".exe"]
     for name in names:
@@ -69,6 +87,7 @@ def main() -> int:
         dest = dest_dir / EXE
         shutil.copy2(binary, dest)
         dest.chmod(0o755)
+        install_beside(binary, dest_dir)
         run(defaults + [str(dest)])
         print(dest)
     else:

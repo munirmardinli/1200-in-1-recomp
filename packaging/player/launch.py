@@ -67,6 +67,57 @@ def show_mac_message(message: str) -> None:
     )
 
 
+def stored_rom(data: Path) -> str:
+    recorded = data / "rom-path.txt"
+    if not recorded.is_file():
+        return ""
+    rom = recorded.read_text(encoding="utf-8").strip()
+    if not rom:
+        return ""
+    path = Path(rom).expanduser()
+    return str(path) if path.is_file() else ""
+
+
+def ensure_launcher_assets(binary: Path) -> None:
+    font = binary.parent / "assets" / "fonts" / "LatoLatin-Regular.ttf"
+    if font.is_file():
+        return
+    built = binary.parent.parent / "game" / "assets"
+    if not built.is_dir():
+        return
+    target = binary.parent / "assets"
+    if target.exists():
+        shutil.rmtree(target)
+    shutil.copytree(built, target)
+
+
+def begin_build_notice() -> subprocess.Popen | None:
+    if not launched_from_app():
+        return None
+    script = (
+        "display dialog "
+        + json_string(
+            "Building the game from your ROM. The launcher opens when this finishes."
+        )
+        + ' buttons {"OK"} default button 1 with title "1200-in-1" giving up after 600'
+    )
+    return subprocess.Popen(
+        ["osascript", "-e", script],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def end_build_notice(notice: subprocess.Popen | None) -> None:
+    if notice is None or notice.poll() is not None:
+        return
+    notice.terminate()
+    try:
+        notice.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        notice.kill()
+
+
 def choose_rom() -> str:
     if sys.platform != "darwin":
         return ""
@@ -162,6 +213,7 @@ def prepare(rom: str) -> Path:
     copy_kit(kit)
     progress(0.15)
     print("Building the game from your ROM. This runs once.", flush=True)
+    notice = begin_build_notice()
     command = [
         python,
         str(kit / "tools" / "prepare.py"),
@@ -172,7 +224,10 @@ def prepare(rom: str) -> Path:
         "--prefix",
         str(kit / "build" / "release"),
     ]
-    result = subprocess.run(command, cwd=kit, capture_output=True, text=True)
+    try:
+        result = subprocess.run(command, cwd=kit, capture_output=True, text=True)
+    finally:
+        end_build_notice(notice)
     if result.stdout:
         print(result.stdout, end="", flush=True)
     if result.stderr:
@@ -225,6 +280,8 @@ def main() -> int:
     prepare_only = "--prepare" in args
     rom = rom_from_args(args)
     data = data_dir()
+    if not rom:
+        rom = stored_rom(data)
     if not rom and not prepare_only and not is_prepared(data) and launched_from_app():
         rom = choose_rom()
         if not rom:
@@ -239,6 +296,8 @@ def main() -> int:
     defaults = data / "kit" / "tools" / "title_defaults.py"
     if defaults.is_file():
         subprocess.run([sys.executable, str(defaults), "--binary", str(binary)], check=False)
+    ensure_launcher_assets(binary)
+    os.chdir(binary.parent)
     os.execv(str(binary), [str(binary), *play_args(args, data)])
     return 1
 
