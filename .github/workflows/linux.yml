@@ -1,0 +1,79 @@
+# Linux only. No ROM and no generated game C.
+name: Linux
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schema checker
+        run: python3 -m pip install jsonschema
+
+      - name: Repository checks
+        env:
+          CHECK_SCHEMA: "1"
+        run: |
+          set -eu
+          python3 tools/make_icon.py
+          python3 tools/check_repo.py
+          found="$(find . \( -path ./nesrecomp -o -path ./recomp-ui -o -path ./.git \) -prune -o \
+            -type f \( -iname '*.nes' -o -iname '*.fds' \) -print)"
+          if [ -n "$found" ]; then
+            echo "a ROM is in the checkout:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build cmake g++ python3 file libsdl2-dev
+
+      - name: Get the AppImage tool
+        run: |
+          curl -fsSL --retry 3 -o appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          echo "$PWD" >> "$GITHUB_PATH"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - name: Package the Linux player kit
+        run: python3 tools/player_kit.py package
+
+      - name: Smoke test the player kit
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          image="dist/In1200Recomp-v${version}-linux-x86_64.AppImage"
+          python3 tools/player_kit.py smoke "$image"
+          python3 tools/check_package.py "$image"
+
+      - name: Upload the Linux player kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            dist/In1200Recomp-v*-linux-x86_64.AppImage
+            dist/In1200Recomp-v*-linux-x86_64.AppImage.sha256
+          if-no-files-found: error

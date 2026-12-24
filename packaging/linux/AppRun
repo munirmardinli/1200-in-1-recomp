@@ -1,0 +1,5 @@
+#!/bin/sh
+# Start the player kit from an unpacked AppImage folder.
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export APPDIR="${APPDIR:-$HERE}"
+exec "$HERE/usr/bin/In1200Recomp" "$@"

@@ -1,0 +1,22 @@
+.DS_Store
+
+*.nes
+*.NES
+*.fds
+*.unf
+*.unif
+
+build/
+build-*/
+dist/
+saves/
+recompdata/
+release-macos/
+release-linux/
+__pycache__/
+*.pyc
+
+# Local packaging
+*.keystore
+*.jks
+game/

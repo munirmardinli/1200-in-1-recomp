@@ -1,0 +1,49 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "1200-in-1 Recompiled",
+  "repo": "munirmardinli/1200-in-1-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your dump of the 1200-in-1 NES multicart: pick the .nes file.",
+      "help": "Use your own copy of 1200-in-1. The qualified dump is 1200-in-1 (J) [p1].nes.",
+      "formats": [
+        { "type": "file", "extensions": ["nes"] }
+      ],
+      "dumps": [
+        { "name": "1200-in-1 (J) [p1]", "size": 524304, "crc32": "6c78df22" }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "In1200Recomp.app",
+      "In1200Recomp-linux-x86_64.AppImage",
+      "In1200Recomp"
+    ],
+    "args": ["--prepare", "--rom", "{input:game}"],
+    "label": "Builds the game from your ROM on this computer",
+    "done": ["{data}/prepared.txt"]
+  },
+  "start": {
+    "program": [
+      "In1200Recomp.app",
+      "In1200Recomp-linux-x86_64.AppImage",
+      "In1200Recomp"
+    ],
+    "args": ["--rom", "{input:game}"]
+  },
+  "saves": ["{data}/saves"],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "mods": [{ "path": "{data}/mods" }],
+    "logs": [{ "path": "{data}" }],
+    "cache": [{ "path": "{data}/cache" }]
+  },
+  "looks": { "graphics": "opengl", "lines": 240 },
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Cartridge saves and save states.", "open": "saves" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ]
+}

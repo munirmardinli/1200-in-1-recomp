@@ -1,0 +1,122 @@
+# Publishes the GitHub release after the Linux and macOS player kits both succeed.
+# A ROM is never built, uploaded, or attached.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v0.1.0
+        required: false
+        default: ""
+  workflow_run:
+    workflows: [Linux, macOS]
+    types: [completed]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event != 'pull_request'
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Wait until Linux and macOS both succeeded
+        id: ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha="${{ github.event.workflow_run.head_sha || github.sha }}"
+          linux_id="$(gh run list --workflow linux.yml --commit "$sha" --json databaseId,conclusion,status \
+            --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')"
+          macos_id="$(gh run list --workflow macos.yml --commit "$sha" --json databaseId,conclusion,status \
+            --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty')"
+          if [ -z "$linux_id" ] || [ -z "$macos_id" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "Linux and macOS must both succeed for $sha before a release."
+              exit 1
+            fi
+            echo "Waiting for the other platform build of $sha."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "linux_id=$linux_id" >> "$GITHUB_OUTPUT"
+          echo "macos_id=$macos_id" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Download both player kits
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p dist-release
+          gh run download "${{ steps.ready.outputs.linux_id }}" --name release-linux --dir dist-release
+          gh run download "${{ steps.ready.outputs.macos_id }}" --name release-macos --dir dist-release
+          find dist-release -type f | sort
+
+      - name: Publish the GitHub release
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            tag="v${version}"
+          fi
+          if [ "$tag" != "v${version}" ]; then
+            echo "tag $tag does not match VERSION $version"
+            exit 1
+          fi
+          linux="$(find dist-release -name "In1200Recomp-v${version}-linux-x86_64.AppImage" | head -n 1)"
+          macos_zip="$(find dist-release -name "In1200Recomp-v${version}-macos-*.zip" | head -n 1)"
+          macos_dmg="$(find dist-release -name "In1200Recomp-v${version}-macos-*.dmg" | head -n 1)"
+          for asset in "$linux" "$linux.sha256" "$macos_zip" "${macos_zip}.sha256" "$macos_dmg" "${macos_dmg}.sha256"; do
+            if [ ! -f "$asset" ]; then
+              echo "missing $asset"
+              exit 1
+            fi
+          done
+          notes="$(mktemp)"
+          awk -v ver="${version}" '
+            $0 == "## " ver { printing=1; next }
+            printing && /^## / { exit }
+            printing { print }
+          ' CHANGELOG.md > "$notes"
+          if [ ! -s "$notes" ]; then
+            cp CHANGELOG.md "$notes"
+          fi
+          prerelease=false
+          case "$version" in
+            *-*) prerelease=true ;;
+          esac
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$tag" --notes-file "$notes" --prerelease="$prerelease"
+          else
+            gh release create "$tag" --target "${{ github.event.workflow_run.head_sha || github.sha }}" \
+              --title "$tag" --notes-file "$notes" --prerelease="$prerelease"
+          fi
+          gh release upload "$tag" \
+            "$linux" "$linux.sha256" \
+            "$macos_zip" "${macos_zip}.sha256" \
+            "$macos_dmg" "${macos_dmg}.sha256" \
+            --clobber
+          echo "release $tag updated"

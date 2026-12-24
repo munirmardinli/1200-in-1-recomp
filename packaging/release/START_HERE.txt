@@ -1,0 +1,11 @@
+1200-in-1 @VERSION@
+
+Start In1200Recomp with your own 1200-in-1 .nes dump.
+The first start builds the game on this computer from that ROM.
+No cartridge dump is included.
+
+macOS: xcode-select --install, then brew install cmake ninja sdl2 python
+Linux and Steam Deck: cmake, ninja, a C compiler, Python 3.11 or newer, and SDL2.
+
+RecompLauncher can start the same program. The handbook is in docs/.
+Keep saves and settings when updating the application.

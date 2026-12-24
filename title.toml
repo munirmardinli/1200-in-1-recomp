@@ -1,0 +1,11 @@
+[title]
+name = "1200-in-1"
+id = "NES-1200-IN-1"
+players = 2
+window_title = "1200-in-1 Recompiled"
+executable = "In1200Recomp"
+icon = "assets/nesrecomp.ico"
+cover = "assets/nesrecomp.png"
+
+[build]
+hook_globs = []

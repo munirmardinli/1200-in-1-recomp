@@ -1,0 +1,7 @@
+#!/bin/sh
+# Player-kit entry. The compiled game is built later from the player's ROM.
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+KIT=$(CDPATH= cd -- "$HERE/../kit" && pwd)
+export IN1200_KIT="$KIT"
+exec python3 "$KIT/packaging/player/launch.py" "$@"

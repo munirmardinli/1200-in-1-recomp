@@ -1,0 +1,18 @@
+#!/bin/sh
+# Player-kit entry inside In1200Recomp.app. The compiled game is built later
+# from the player's ROM. Finder starts this with a short PATH, so Homebrew
+# tools are added before Python runs.
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+KIT=$(CDPATH= cd -- "$HERE/../Resources/kit" && pwd)
+export IN1200_KIT="$KIT"
+export IN1200_GUI=1
+PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin${PATH:+:$PATH}"
+export PATH
+PYTHON=/usr/bin/python3
+if [ -x /opt/homebrew/bin/python3 ]; then
+  PYTHON=/opt/homebrew/bin/python3
+elif [ -x /usr/local/bin/python3 ]; then
+  PYTHON=/usr/local/bin/python3
+fi
+exec "$PYTHON" "$KIT/packaging/player/launch.py" "$@"

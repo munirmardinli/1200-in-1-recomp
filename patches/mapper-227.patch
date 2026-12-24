@@ -1,0 +1,158 @@
+diff --git a/recompiler/src/cyc_codegen.c b/recompiler/src/cyc_codegen.c
+index 528bcff..1ce8d62 100644
+--- a/recompiler/src/cyc_codegen.c
++++ b/recompiler/src/cyc_codegen.c
+@@ -2179,6 +2179,7 @@ static const char *mapper_name(int mapper) {
+     case 68: return "Sunsoft-4";
+     case 41: return "Caltron 6-in-1";
+     case 228: return "Active Enterprises";
++    case 227: return "1200-in-1";
+     case 119: return "TQROM";
+     case 7:  return "AxROM";
+     case 66: return "GxROM";
+diff --git a/runner/cyc/MAPPERS.md b/runner/cyc/MAPPERS.md
+index 860b582..7e6b607 100644
+--- a/runner/cyc/MAPPERS.md
++++ b/runner/cyc/MAPPERS.md
+@@ -30,6 +30,7 @@ models; it does not independently establish the mapper specification.
+ | 68 | [Sunsoft-4](https://www.nesdev.org/wiki/INES_Mapper_068) | Four 2 KiB CHR banks; $E000 bit 4 replaces CIRAM with two 1 KiB CHR ROM pages ($C000/$D000, D7 forced: the last 128 KiB), chosen per quadrant by the mirroring mode, and nametable writes are dropped. 16 KiB PRG switch plus the fixed last bank; $F000 bit 4 enables up to 8 KiB WRAM. CHR RAM boards and submapper 1 (Nantettatte!! Baseball's licensing timer and option ROM) are rejected. |
+ | 41 | [Caltron 6-in-1](https://www.nesdev.org/wiki/INES_Mapper_041) | Outer register latches address bits at $6000-$67FF (data ignored): 32 KiB PRG bank, outer 32 KiB CHR bank, mirroring. Its A2 (PRG banks 4-7) enables the inner 8 KiB CHR select at $8000-$FFFF, modeled with AND bus conflicts (the wiki lists conflicts as "partly"; only this register decodes ROM space). Both clear at power-on. $6000 writes end compiled blocks. |
+ | 228 | [Active Enterprises](https://www.nesdev.org/wiki/INES_Mapper_228) | A write to $8000-$FFFF latches its address (1.MHHPPP PPS.CCCC) and D0-D1: mirroring, 512 KiB chip, 16 KiB page, 16/32 KiB mode, 8 KiB CHR bank. The 1.5 MiB Action 52 stores chips 0, 1 and 3; chip 2 reads open bus and runs on the interpreter. Power-on state is the $00-to-$8000 write the games expect. The documented $4020-$5FFF nibble RAM is absent on both cartridges and not modeled; no bus conflicts are documented. |
++| 227 | [1200-in-1](https://www.nesdev.org/wiki/INES_Mapper_227) | A write to $8000-$FFFF latches its address (A~1... .mLQ OQQP PpMS). UNROM-like, NROM-128 and NROM-256 modes, H/V mirroring from A1. Power-on is the $8000 write: both halves see PRG bank 0. Multicart CHR RAM is write-protected in the NROM modes. The solder-pad menu select is not modeled. |
+ | 19 | [Namco 163](https://www.nesdev.org/wiki/Namco_163) | Eight 1 KiB CHR banks ($E0-$FF select CIRAM as CHR RAM unless $E800 bit 6/7 disables it per half), CHR ROM or CIRAM nametables, three 8 KiB PRG banks plus the fixed last bank, a 15-bit CPU-cycle IRQ up-counter that stops at $7FFF, 8 KiB work RAM whose writes need $F800 = $4x with a clear window bit, and 128 bytes of internal RAM (battery-saved with the work RAM) driving the [N163 sound generator](https://www.nesdev.org/wiki/Namco_163_audio). Submappers 0-5 accepted; 2 is silent, 3-5 set the mixing level. |
+ | 210 | [Namco 175 / 340](https://www.nesdev.org/wiki/INES_Mapper_210) | The 163's CHR/PRG banking without CIRAM CHR, nametable, IRQ or sound. 175 (submapper 1): $C000 bit 0 enables up to 8 KiB RAM, mirroring hardwired. 340 (submapper 2): $E000 bits 6-7 select one-screen A, vertical, one-screen B, horizontal; no RAM. Submapper 0 is 175 with a battery, else 340. Known 175/340 dumps with mapper-19 headers are identified by PRG+CHR CRC-32 (`common/nes_cart.h`). |
+ | 185 | [CNROM + copy protection](https://www.nesdev.org/wiki/INES_Mapper_185) | Fixed 16/32 KiB PRG and one 8 KiB CHR ROM whose chip selects (D0-D1, AND bus conflicts) enable it only for the submapper's value (4-7 = 0-3). Disabled pattern reads leave the address byte with D0 pulled up (the early Mighty Bomb Jack board's resistor; others vary). Submapper 0 uses nesdev's heuristic: no CHR for the first two $2007 reads after power-on. Known iNES dumps get their submapper from the CRC table in `common/nes_cart.h`. |
+diff --git a/runner/cyc/hw_mapper.c b/runner/cyc/hw_mapper.c
+index d715988..d0e55d1 100644
+--- a/runner/cyc/hw_mapper.c
++++ b/runner/cyc/hw_mapper.c
+@@ -623,10 +623,54 @@ static void action52_apply(void)
+ 
+ static void action52_write(uint16_t addr, uint8_t value)
+ {
+-    hw_cart.m.latch = (uint8_t)addr;
+-    hw_cart.m.chr1 = (uint8_t)(addr >> 8);
+-    hw_cart.m.chr0 = value & 3;
+-    action52_apply();
++ hw_cart.m.latch = (uint8_t)addr;
++ hw_cart.m.chr1 = (uint8_t)(addr >> 8);
++ hw_cart.m.chr0 = value & 3;
++ action52_apply();
++}
++
++/* ------------------------------------------------------------------------- */
++/* Mapper 227: 1200-in-1 multicart */
++/* ------------------------------------------------------------------------- */
++/* nesdev wiki, INES Mapper 227. A write to $8000-$FFFF latches the address
++ * (A~1... .mLQ OQQP PpMS); the data byte is ignored. Power-on is the $8000
++ * write: both 16 KiB halves see PRG bank 0. Multicart boards write-protect
++ * CHR RAM in the NROM modes (O=1). The solder-pad menu select (m) is not
++ * modeled; this 512 KiB dump uses the default pad. */
++static void multicart227_apply(uint16_t addr)
++{
++ unsigned prg_bank = ((addr >> 2) & 0x1Fu) | ((addr & 0x100u) >> 3);
++ bool s_flag = (addr & 0x01u) != 0;
++ bool l_flag = ((addr >> 9) & 0x01u) != 0;
++ bool nrom = ((addr >> 7) & 0x01u) != 0;
++ if (nrom) {
++  if (s_flag) {
++   map_prg32((int)(prg_bank >> 1));
++  } else {
++   map_prg16(0, (int)prg_bank);
++   map_prg16(1, (int)prg_bank);
++  }
++ } else if (s_flag) {
++  map_prg16(0, (int)(prg_bank & 0x3Eu));
++  map_prg16(1, (int)(l_flag ? (prg_bank | 0x07u) : (prg_bank & 0x38u)));
++ } else {
++  map_prg16(0, (int)prg_bank);
++  map_prg16(1, (int)(l_flag ? (prg_bank | 0x07u) : (prg_bank & 0x38u)));
++ }
++ map_chr8(0);
++ hw_cart.mirroring = (addr & 0x02u) ? HW_MIRROR_HORIZONTAL : HW_MIRROR_VERTICAL;
++ /* Multicart CHR RAM is writable only outside the NROM modes. */
++ if (hw_cart.chr_ram && !hw_cart.info.battery) {
++  for (unsigned i = 0; i < 8; ++i) hw_cart.chr_write[i] = nrom ? 0 : 1;
++ }
++}
++
++static void multicart227_write(uint16_t addr, uint8_t value)
++{
++ (void)value;
++ hw_cart.m.latch = (uint8_t)addr;
++ hw_cart.m.chr1 = (uint8_t)(addr >> 8);
++ multicart227_apply(addr);
+ }
+ 
+ /* ------------------------------------------------------------------------- */
+@@ -807,6 +851,7 @@ static const struct {
+     { 41, "Caltron 6-in-1", 0, 0 },
+     { 185, "CNROM + copy protection", 0, 0 },
+     { 228, "Active Enterprises", 0, 0 },
++    { 227, "1200-in-1", 0, 0 },
+     { 157, "Bandai Datach", 1, 0 },
+     { 153, "Bandai BA-JUMP2", 1, 1 },
+     { 16, "Bandai FCG / LZ93D50", 0, 0 },
+@@ -948,6 +993,7 @@ void hw_cart_power_on(void)
+     case 185: nrom_reset(); break;
+     /* The games expect $00 written to $8000 at power-on and reset. */
+     case 228: action52_write(0x8000, 0); break;
++ case 227: multicart227_write(0x8000, 0); break;
+     case 16: case 159: case 153: case 157: bandai_apply(); break;
+     case 85: hw_cart.m.reg[1]=1; hw_cart.m.reg[2]=2; hw_cart.m.irq_prescaler=341; vrc7_apply(); break;
+     case 24: case 26:
+@@ -1268,6 +1314,7 @@ void hw_cart_cpu_write(uint16_t addr, uint8_t value)
+     case 32: irem_g101_write(addr, value); break;
+     case 65: irem_h3001_write(addr, value); break;
+     case 228: action52_write(addr, value); break;
++ case 227: multicart227_write(addr, value); break;
+     case 7:  axrom_write(value); break;
+     case 66: gxrom_write(value); break;
+     default: break;              /* NROM: the ROM ignores writes */
+diff --git a/runner/cyc/mapper_test.c b/runner/cyc/mapper_test.c
+index b97a9e3..42cc850 100644
+--- a/runner/cyc/mapper_test.c
++++ b/runner/cyc/mapper_test.c
+@@ -526,6 +526,34 @@ static void test_mapper185(void)
+     hw_cart_cpu_write(0xb000, 0x00); CHECK(pattern_read(0x0010) == 0x80);
+ }
+ 
++/* nesdev wiki, INES Mapper 227: address latch, 16 KiB banks, CHR RAM. */
++static void test_mapper227(void)
++{
++    cart(227, 512, 8);
++    hw_cart.chr_ram = 1;
++    hw_cart_power_on();
++    prg_banks(0, 1, 0, 1);
++    CHECK(hw_cart.mirroring == HW_MIRROR_VERTICAL);
++    CHECK(hw_cart.chr_write[0]);
++    /* UNROM, L=0: switchable bank 5 at $8000, fixed inner bank 0 at $C000. */
++    hw_cart_cpu_write(0x8000 | (5u << 2), 0);
++    prg_banks(10, 11, 0, 1);
++    /* UNROM, L=1: fixed inner bank 7. */
++    hw_cart_cpu_write(0x8000 | (1u << 9) | (5u << 2), 0);
++    prg_banks(10, 11, 14, 15);
++    /* NROM-128: bank 5 mirrored, CHR RAM write-protected, horizontal. */
++    hw_cart_cpu_write(0x8000 | (1u << 7) | (5u << 2) | 0x02u, 0);
++    prg_banks(10, 11, 10, 11);
++    CHECK(hw_cart.mirroring == HW_MIRROR_HORIZONTAL);
++    CHECK(!hw_cart.chr_write[0]);
++    /* NROM-256: 32 KiB bank from even 16 KiB pages. */
++    hw_cart_cpu_write(0x8000 | (1u << 7) | (5u << 2) | 0x01u, 0);
++    prg_banks(8, 9, 10, 11);
++    hw_cart_cpu_write(0x7fff, 0);
++    prg_banks(8, 9, 10, 11);
++    no_wram();
++}
++
+ /* nesdev wiki, INES Mapper 228: 1.MHHPPP PPS.CCCC plus D0-D1. */
+ static void test_mapper228(void)
+ {
+@@ -1104,6 +1132,7 @@ int main(void)
+     no_wram();
+     /* Run added board contracts. */
+     test_mapper41();
++    test_mapper227();
+     test_mapper228();
+     test_mapper185();
+     test_mapper18();

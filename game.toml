@@ -1,0 +1,7 @@
+# 1200-in-1 pirate multicart. Mapper 227, 512 KiB PRG, 8 KiB CHR RAM.
+
+[game]
+name = "1200-in-1"
+output_prefix = "in1200"
+cycle_accurate = true
+cycle_seed_file = "seeds/cyc_seeds.txt"

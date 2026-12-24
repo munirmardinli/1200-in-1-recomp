@@ -1,0 +1,68 @@
+# macOS only. No ROM and no generated game C.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install schema checker
+        run: python3 -m pip install jsonschema
+
+      - name: Repository checks
+        env:
+          CHECK_SCHEMA: "1"
+        run: |
+          set -eu
+          python3 tools/make_icon.py
+          python3 tools/check_repo.py
+          found="$(find . \( -path ./nesrecomp -o -path ./recomp-ui -o -path ./.git \) -prune -o \
+            -type f \( -iname '*.nes' -o -iname '*.fds' \) -print)"
+          if [ -n "$found" ]; then
+            echo "a ROM is in the checkout:"
+            echo "$found"
+            exit 1
+          fi
+
+      - name: Build tools
+        run: |
+          set -eu
+          command -v cmake
+          command -v ninja || brew install ninja
+          command -v ninja
+
+      - name: Package the macOS player kit
+        run: python3 tools/release.py
+
+      - name: Upload the macOS player kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            dist/In1200Recomp-v*-macos-*.zip
+            dist/In1200Recomp-v*-macos-*.zip.sha256
+            dist/In1200Recomp-v*-macos-*.dmg
+            dist/In1200Recomp-v*-macos-*.dmg.sha256
+          if-no-files-found: error
