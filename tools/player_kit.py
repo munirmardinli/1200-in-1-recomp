@@ -16,8 +16,10 @@ import platform
 import shutil
 import stat
 import subprocess
+import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -94,6 +96,31 @@ def macos_arch() -> str:
         return "x86_64"
     fail(f"unsupported macOS architecture: {machine}")
     return machine
+
+
+def run_hdiutil(argv: list[str], attempts: int = 6) -> None:
+    """Run hdiutil, retrying the macOS 'Resource busy' flake."""
+    last: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(attempts):
+        last = subprocess.run(argv, capture_output=True, text=True)
+        if last.returncode == 0:
+            if last.stdout:
+                print(last.stdout, end="")
+            if last.stderr:
+                print(last.stderr, end="", file=sys.stderr)
+            return
+        detail = (last.stderr or last.stdout or "").strip()
+        busy = "Resource busy" in detail or "Resource temporarily unavailable" in detail
+        if not busy or attempt == attempts - 1:
+            if detail:
+                print(detail, file=sys.stderr)
+            raise subprocess.CalledProcessError(last.returncode, argv, last.stdout, last.stderr)
+        dest = Path(argv[-1])
+        if dest.suffix == ".dmg" and dest.exists():
+            dest.unlink()
+        time.sleep(2 * (attempt + 1))
+    if last is not None:
+        raise subprocess.CalledProcessError(last.returncode, argv, last.stdout, last.stderr)
 
 
 def write_sha256(archive: Path) -> Path:
@@ -244,7 +271,7 @@ def package_macos() -> None:
         image = out / f"{PACKAGE}-v{ver}-macos-{arch}.dmg"
         if image.exists():
             image.unlink()
-        subprocess.check_call([
+        run_hdiutil([
             "hdiutil", "create",
             "-volname", "1200-in-1",
             "-srcfolder", str(stage),

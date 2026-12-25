@@ -4,6 +4,7 @@
 
 - Opening the app asks for the `.nes` whenever the game still needs to be built, including Linux and Steam Deck.
 - A saved ROM path from an earlier start no longer skips that chooser.
+- The macOS disk image is created again if `hdiutil` reports that the volume is busy.
 
 ## 0.1.4
 

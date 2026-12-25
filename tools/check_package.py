@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -48,14 +49,23 @@ def dmg_members(archive: Path) -> list[str]:
     with tempfile.TemporaryDirectory() as tmp:
         mount = Path(tmp) / "mnt"
         mount.mkdir()
-        subprocess.run(
-            [
-                "hdiutil", "attach", str(archive.resolve()),
-                "-nobrowse", "-readonly", "-mountpoint", str(mount),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
+        attach = [
+            "hdiutil", "attach", str(archive.resolve()),
+            "-nobrowse", "-readonly", "-mountpoint", str(mount),
+        ]
+        last_error = ""
+        for attempt in range(6):
+            result = subprocess.run(attach, capture_output=True, text=True)
+            if result.returncode == 0:
+                last_error = ""
+                break
+            last_error = (result.stderr or result.stdout or "").strip()
+            busy = "Resource busy" in last_error or "Resource temporarily unavailable" in last_error
+            if not busy or attempt == 5:
+                fail(last_error or f"could not attach {archive.name}")
+            time.sleep(2 * (attempt + 1))
+        if last_error:
+            fail(last_error)
         try:
             return [path.relative_to(mount).as_posix() for path in mount.rglob("*") if path.is_file()]
         finally:
