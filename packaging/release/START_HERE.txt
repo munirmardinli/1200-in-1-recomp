@@ -1,6 +1,6 @@
 1200-in-1 @VERSION@
 
-Start In1200Recomp with your own 1200-in-1 .nes dump.
+Open In1200Recomp and choose your own 1200-in-1 .nes dump.
 The first start builds the game on this computer from that ROM.
 No cartridge dump is included.
 

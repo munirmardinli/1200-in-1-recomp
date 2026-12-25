@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- Opening the app asks for the `.nes` whenever the game still needs to be built, including Linux and Steam Deck.
+- A saved ROM path from an earlier start no longer skips that chooser.
+
 ## 0.1.4
 
 - A later start reuses the ROM already chosen, instead of stopping on the file dialog.

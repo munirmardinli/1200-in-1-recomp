@@ -21,22 +21,26 @@ A different dump may or may not boot. For further work, start with this exact im
 
 ## Linux and Steam Deck
 
-The Linux release is `In1200Recomp-v0.1.4-linux-x86_64.AppImage`. GitHub builds it without a ROM. The first start builds the game from your own dump.
-
-Make the AppImage executable, then start it with your ROM:
+The Linux release is `In1200Recomp-v0.1.5-linux-x86_64.AppImage`. GitHub builds it without a ROM. Open the AppImage, choose your `.nes`, and the first start builds the game from that dump.
 
 ```sh
-chmod +x In1200Recomp-v0.1.4-linux-x86_64.AppImage
-./In1200Recomp-v0.1.4-linux-x86_64.AppImage --rom "/path/to/1200-in-1 (J) [p1].nes"
+chmod +x In1200Recomp-v0.1.5-linux-x86_64.AppImage
+./In1200Recomp-v0.1.5-linux-x86_64.AppImage
 ```
 
-On a Steam Deck, switch to Desktop Mode, copy the AppImage and your `.nes` onto the Deck, then add the AppImage as a non-Steam game. The first start needs CMake, Ninja or Make, a C compiler, Python 3, and SDL2. Desktop Mode can install those with the package manager or a distrobox.
+You can also pass the ROM on the command line:
+
+```sh
+./In1200Recomp-v0.1.5-linux-x86_64.AppImage --rom "/path/to/1200-in-1 (J) [p1].nes"
+```
+
+On a Steam Deck, switch to Desktop Mode, copy the AppImage and your `.nes` onto the Deck, then add the AppImage as a non-Steam game. The first start asks for the `.nes`. It also needs CMake, Ninja or Make, a C compiler, Python 3, SDL2, and `zenity` or `kdialog` for the file chooser. Desktop Mode can install those with the package manager or a distrobox.
 
 Steam Deck controls use the Deck gamepad through SDL. Keyboard defaults follow the NESRecomp runner.
 
 ## macOS
 
-Open `In1200Recomp.app`, or start the zip contents. The first start asks for the `.nes` if none was given. Later starts reuse that ROM and open the launcher.
+Open `In1200Recomp.app`. The first start asks for the `.nes`, then builds the game from that dump. Later starts reuse that ROM and open the launcher. If the saved dump is gone, or the game has to be built again, the app asks for the `.nes` again.
 
 ```sh
 ./In1200Recomp.app/Contents/MacOS/In1200Recomp --rom "/path/to/1200-in-1 (J) [p1].nes"

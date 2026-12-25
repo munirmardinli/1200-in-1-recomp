@@ -16,7 +16,7 @@ The qualified dump is `1200-in-1 (J) [p1].nes` (mapper 227, CRC32 `6c78df22`).
 
 With RecompLauncher, install a release and choose that dump. The first start builds the game on your computer from that ROM. Later starts play it.
 
-Without the launcher, start `In1200Recomp` and choose the ROM, or:
+Without RecompLauncher, open the macOS app or the Linux AppImage and choose the ROM, or:
 
 ```sh
 ./In1200Recomp --rom "/path/to/1200-in-1 (J) [p1].nes"

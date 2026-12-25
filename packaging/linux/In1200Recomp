@@ -4,4 +4,5 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 KIT=$(CDPATH= cd -- "$HERE/../kit" && pwd)
 export IN1200_KIT="$KIT"
+export IN1200_GUI=1
 exec python3 "$KIT/packaging/player/launch.py" "$@"
